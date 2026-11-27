@@ -86,3 +86,63 @@ export async function appendBangkitRow(row: string[]) {
     requestBody: { values: [row] }
   });
 }
+
+/* ---------- Event RSVP: same spreadsheet, its own tab ---------- */
+
+export const BANGKIT_RSVP_HEADER = ["Timestamp", "Full Name", "Matric No", "Email", "Phone"];
+const RSVP_MATRIC_COLUMN = 2;
+
+const rsvpTab = () => process.env.GOOGLE_SHEETS_BANGKIT_RSVP_SHEET_NAME || "RSVP";
+const quote = (name: string) => `'${name.replace(/'/g, "''")}'`;
+
+let rsvpTabChecked = false;
+
+/** Creates the RSVP tab if it's missing and writes the header row when it's empty. */
+async function ensureRsvpTab(sheets: ReturnType<typeof google.sheets>, spreadsheetId: string) {
+  if (rsvpTabChecked) return;
+  const title = rsvpTab();
+  const meta = await sheets.spreadsheets.get({ spreadsheetId, fields: "sheets.properties.title" });
+  if (!meta.data.sheets?.some((s) => s.properties?.title === title)) {
+    await sheets.spreadsheets.batchUpdate({
+      spreadsheetId,
+      requestBody: { requests: [{ addSheet: { properties: { title } } }] }
+    });
+  }
+  const res = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${quote(title)}!A1:A1` });
+  if (!res.data.values?.[0]?.[0]) {
+    await sheets.spreadsheets.values.update({
+      spreadsheetId,
+      range: `${quote(title)}!A1`,
+      valueInputOption: "RAW",
+      requestBody: { values: [BANGKIT_RSVP_HEADER] }
+    });
+  }
+  rsvpTabChecked = true;
+}
+
+/** True if this (upper-cased) matric number is already on the RSVP tab. */
+export async function hasBangkitRsvp(matric: string) {
+  const { spreadsheetId } = getConfig();
+  const sheets = google.sheets({ version: "v4", auth: getAuth() });
+  await ensureRsvpTab(sheets, spreadsheetId);
+  const res = await sheets.spreadsheets.values.get({
+    spreadsheetId,
+    range: `${quote(rsvpTab())}!A:E`
+  });
+  return (res.data.values || []).some(
+    (r) => String(r[RSVP_MATRIC_COLUMN] || "").trim().toUpperCase() === matric
+  );
+}
+
+export async function appendBangkitRsvpRow(row: string[]) {
+  const { spreadsheetId } = getConfig();
+  const sheets = google.sheets({ version: "v4", auth: getAuth() });
+  await ensureRsvpTab(sheets, spreadsheetId);
+  await sheets.spreadsheets.values.append({
+    spreadsheetId,
+    range: `${quote(rsvpTab())}!A:A`,
+    valueInputOption: "RAW",
+    insertDataOption: "INSERT_ROWS",
+    requestBody: { values: [row] }
+  });
+}

@@ -18,7 +18,7 @@ const manrope = Manrope({
 export const metadata: Metadata = {
   title: "Bangkit Series: 2026 Recap, 2027 Reset",
   description:
-    "Help the Student Success Team shape an online sharing session for UG students — 8 questions, about 3–5 minutes."
+    "Six students, six real stories, one fresh start. Join UNITAR’s online sharing session on Monday, 21 December 2026, 7.30–8.30 pm on Microsoft Teams. RSVP now."
 };
 
 export default function BangkitLayout({ children }: { children: React.ReactNode }) {
