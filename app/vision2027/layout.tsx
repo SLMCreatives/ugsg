@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { vbBody, vbDisplay } from "./fonts";
 import "./vision.css";
 
@@ -10,6 +10,14 @@ export const metadata: Metadata = {
     title: "UNITAR Vision Board 2027",
     description: "Add your photo and your goal for 2027 to the UNITAR Vision Board."
   }
+};
+
+// viewport-fit=cover lets the safe-area insets (notch, home indicator) be honoured in CSS.
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#f6f7f2"
 };
 
 export default function VisionLayout({ children }: { children: React.ReactNode }) {

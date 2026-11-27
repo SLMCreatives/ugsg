@@ -32,11 +32,13 @@ export default function VisionBoardPage() {
   const [cols, setCols] = useState(5);
   const [view, setView] = useState<View>("wall");
   const [autoScroll, setAutoScroll] = useState(true);
-  const [overflowing, setOverflowing] = useState(false);
+  const [metrics, setMetrics] = useState({ cardH: 0, wallH: 0 });
   const [autoSpot, setAutoSpot] = useState(true);
   const [spot, setSpot] = useState<Spot | null>(null);
   const [joinUrl, setJoinUrl] = useState("");
   const qrRef = useRef<HTMLCanvasElement>(null);
+  const touchX = useRef<number | null>(null);
+  const [canFullscreen, setCanFullscreen] = useState(false);
   const wallRef = useRef<HTMLDivElement>(null);
   const allRef = useRef<HTMLDivElement>(null);
   const [allSize, setAllSize] = useState({ w: 0, h: 0 });
@@ -93,6 +95,8 @@ export default function VisionBoardPage() {
 
   // QR code pointing at the submission page.
   useEffect(() => {
+    // iPhone Safari has no Fullscreen API: hide the button rather than show a dead one.
+    setCanFullscreen(!!document.fullscreenEnabled);
     const url = `${window.location.origin}/vision2027`;
     setJoinUrl(url.replace(/^https?:\/\//, ""));
     if (qrRef.current) {
@@ -107,37 +111,50 @@ export default function VisionBoardPage() {
     return out;
   }, [entries, cols]);
 
-  // Does the tallest column overflow the wall? Re-measured as photos load and on resize.
+  // Average card height (incl. gap) and wall height. Measured from whatever is rendered;
+  // card width is the same in every layout, so this doesn't depend on the current mode.
   useLayoutEffect(() => {
     const wall = wallRef.current;
     if (!wall || view !== "wall") return;
     const measure = () => {
-      const sets = wall.querySelectorAll<HTMLElement>(".vbb-set:first-child");
-      const tallest = Math.max(0, ...Array.from(sets, (s) => s.offsetHeight));
-      setOverflowing(tallest > wall.clientHeight + 4);
+      const cards = Array.from(wall.querySelectorAll<HTMLElement>(".vbb-card"));
+      const set = wall.querySelector<HTMLElement>(".vbb-set");
+      const gap = set ? parseFloat(getComputedStyle(set).rowGap) || 0 : 0;
+      const avg = cards.length ? cards.reduce((s, c) => s + c.offsetHeight, 0) / cards.length : 0;
+      setMetrics((m) => {
+        const next = { cardH: Math.round(avg + gap), wallH: wall.clientHeight };
+        return m.cardH === next.cardH && m.wallH === next.wallH ? m : next;
+      });
     };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(wall);
-    wall.querySelectorAll(".vbb-set:first-child").forEach((s) => ro.observe(s));
+    wall.querySelectorAll(".vbb-set").forEach((s) => ro.observe(s));
     return () => ro.disconnect();
-  }, [columns, view]);
+  }, [columns, view, autoScroll]);
 
-  const scrolling = view === "wall" && autoScroll && overflowing;
+  // Auto-scroll runs whenever it's switched on and there are 2+ goals.
+  const scrolling = view === "wall" && autoScroll && entries.length >= 2;
 
   // Auto-scroll loops: each column plays sequence A then a different shuffle B, rendered
   // [A, B, A, B] and moved by -50%, so the seam is seamless and no goal sits next to
-  // itself. With too few goals to give every column 3+, each column cycles through ALL
-  // goals from a different starting point instead of repeating its own 1–2 cards.
+  // itself. If the goals dealt into columns wouldn't fill the screen (or give every
+  // column 3+), each column cycles through ALL goals from a different starting point,
+  // repeated until it's taller than the screen.
   const loops = useMemo(() => {
     if (!scrolling) return null;
-    const few = entries.length < cols * 3;
+    const { cardH, wallH } = metrics;
+    const tallestCol = Math.max(...columns.map((c) => c.length));
+    const fillsScreen = cardH > 0 && tallestCol * cardH > wallH;
+    const few = entries.length < cols * 3 || !fillsScreen;
     const pool = shuffled(entries, "pool");
     return columns.map((col, ci) => {
-      const a = few ? rotate(pool, Math.round((ci * pool.length) / cols)) : col;
-      return [a, fixSeam(a, shuffled(a, `b${ci}`))];
+      const base = few ? rotate(pool, Math.round((ci * pool.length) / cols)) : col;
+      const reps = cardH > 0 ? Math.max(1, Math.ceil((wallH * 1.2) / (base.length * cardH))) : 2;
+      const b = fixSeam(base, shuffled(base, `b${ci}`));
+      return [repeat(base, reps), repeat(b, reps)];
     });
-  }, [scrolling, entries, cols, columns]);
+  }, [scrolling, entries, cols, columns, metrics]);
 
   // Size of the "all" area, to fit every card on one screen.
   useLayoutEffect(() => {
@@ -267,6 +284,10 @@ export default function VisionBoardPage() {
             Scan or visit {joinUrl || "…"}
           </span>
         </div>
+        {/* On a phone a QR code is no use: a plain link instead (shown via CSS). */}
+        <a className="vbb-join-link" href="/vision2027">
+          + Add your goal
+        </a>
       </header>
 
       {loaded && entries.length === 0 ? (
@@ -327,7 +348,7 @@ export default function VisionBoardPage() {
                   {loop ? (
                     [loop[0], loop[1], loop[0], loop[1]].map((seq, si) => (
                       <div key={si} className="vbb-set" aria-hidden={si > 0 || undefined}>
-                        {seq.map((e) => card(e, `${e.id}-${si}`, si > 0))}
+                        {seq.map((e, i) => card(e, `${si}-${i}-${e.id}`, si > 0))}
                       </div>
                     ))
                   ) : (
@@ -341,7 +362,22 @@ export default function VisionBoardPage() {
       )}
 
       {spotEntry && (
-        <div className="vbb-spot" onClick={() => setSpot(null)}>
+        <div
+          className="vbb-spot"
+          onClick={() => setSpot(null)}
+          onTouchStart={(ev) => (touchX.current = ev.touches[0].clientX)}
+          onTouchEnd={(ev) => {
+            // Swipe left / right to step through goals on a phone or tablet.
+            const start = touchX.current;
+            touchX.current = null;
+            if (start === null) return;
+            const dx = ev.changedTouches[0].clientX - start;
+            if (Math.abs(dx) > 50) step(dx < 0 ? 1 : -1);
+          }}
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${spotEntry.name}'s 2027 goal`}
+        >
           <div className="vbb-spot-card" onClick={(ev) => ev.stopPropagation()}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={spotEntry.photo_url} alt="" />
@@ -373,21 +409,28 @@ export default function VisionBoardPage() {
         </div>
       )}
 
-      <div className="vbb-controls">
-        <button type="button" className={view === "all" ? "on" : ""} onClick={() => setView((v) => (v === "all" ? "wall" : "all"))}>
-          {view === "all" ? "Back to wall (V)" : "View all (V)"}
+      <div className="vbb-controls" role="toolbar" aria-label="Board controls">
+        <button
+          type="button"
+          className={view === "all" ? "on" : ""}
+          aria-pressed={view === "all"}
+          onClick={() => setView((v) => (v === "all" ? "wall" : "all"))}
+        >
+          {view === "all" ? "Back to wall" : "View all"} <kbd>V</kbd>
         </button>
         {view === "wall" && (
-          <button type="button" className={autoScroll ? "on" : ""} onClick={() => setAutoScroll((v) => !v)}>
-            Auto-scroll (A)
+          <button type="button" className={autoScroll ? "on" : ""} aria-pressed={autoScroll} onClick={() => setAutoScroll((v) => !v)}>
+            Auto-scroll <kbd>A</kbd>
           </button>
         )}
-        <button type="button" className={autoSpot ? "on" : ""} onClick={() => setAutoSpot((v) => !v)}>
-          Auto spotlight (S)
+        <button type="button" className={autoSpot ? "on" : ""} aria-pressed={autoSpot} onClick={() => setAutoSpot((v) => !v)}>
+          Spotlight <kbd>S</kbd>
         </button>
-        <button type="button" onClick={toggleFullscreen}>
-          Fullscreen (F)
-        </button>
+        {canFullscreen && (
+          <button type="button" className="vbb-fs" onClick={toggleFullscreen}>
+            Fullscreen <kbd>F</kbd>
+          </button>
+        )}
       </div>
     </div>
   );
@@ -405,6 +448,11 @@ function hash(s: string) {
 
 function shuffled(list: VisionEntry[], salt: string) {
   return [...list].sort((a, b) => hash(a.id + salt) - hash(b.id + salt));
+}
+
+/** list repeated `times` times. Safe for no-neighbour repeats when list has 2+ distinct goals. */
+function repeat<T>(list: T[], times: number) {
+  return Array.from({ length: times }, () => list).flat();
 }
 
 function rotate<T>(list: T[], by: number) {

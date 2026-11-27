@@ -77,6 +77,20 @@ export default function Vision2027Page() {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const uploadRef = useRef<HTMLInputElement>(null);
+  const heroCtaRef = useRef<HTMLButtonElement>(null);
+  const [showStickyCta, setShowStickyCta] = useState(false);
+
+  // Phones: once the hero button scrolls off the top, show a sticky one at the bottom.
+  useEffect(() => {
+    const el = heroCtaRef.current;
+    if (step !== "intro" || !el) {
+      setShowStickyCta(false);
+      return;
+    }
+    const io = new IntersectionObserver(([e]) => setShowStickyCta(!e.isIntersecting && e.boundingClientRect.top < 0));
+    io.observe(el);
+    return () => io.disconnect();
+  }, [step]);
 
   useEffect(() => {
     setEntryId(crypto.randomUUID());
@@ -236,7 +250,7 @@ export default function Vision2027Page() {
                 But next year isn’t only our story. <strong>We want to hear from you.</strong> What is your goal for
                 2027? Take or upload a picture of yourself, write your goal, and pin it to the UNITAR Vision Board.
               </p>
-              <button type="button" className="vb-primary" onClick={() => setStep("create")}>
+              <button ref={heroCtaRef} type="button" className="vb-primary" onClick={() => setStep("create")}>
                 Add my 2027 goal <span aria-hidden>→</span>
               </button>
               <div className="vb-meta">
@@ -298,6 +312,17 @@ export default function Vision2027Page() {
               Add my goal <span aria-hidden>→</span>
             </button>
           </section>
+
+          <div className={`vb-sticky-cta ${showStickyCta ? "show" : ""}`} aria-hidden={!showStickyCta}>
+            <button
+              type="button"
+              className="vb-primary"
+              tabIndex={showStickyCta ? 0 : -1}
+              onClick={() => setStep("create")}
+            >
+              Add my 2027 goal <span aria-hidden>→</span>
+            </button>
+          </div>
         </main>
       )}
 
@@ -396,6 +421,16 @@ export default function Vision2027Page() {
               </div>
             </fieldset>
 
+            {/* Inside the form so phones see it right after typing the goal;
+                on desktop CSS places it as the sticky right-hand column. */}
+            <aside className="vb-preview" aria-label="Live preview of your card">
+              <div className="vb-preview-head">
+                <span>Live preview</span>
+                <FormatToggle format={format} setFormat={setFormat} />
+              </div>
+              <canvas ref={previewRef} className={`vb-canvas ${format}`} />
+            </aside>
+
             <label className="vb-consent">
               <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
               <span>
@@ -420,14 +455,6 @@ export default function Vision2027Page() {
               </button>
             </div>
           </form>
-
-          <aside className="vb-preview" aria-label="Live preview of your card">
-            <div className="vb-preview-head">
-              <span>Live preview</span>
-              <FormatToggle format={format} setFormat={setFormat} />
-            </div>
-            <canvas ref={previewRef} className={`vb-canvas ${format}`} />
-          </aside>
         </main>
       )}
 
