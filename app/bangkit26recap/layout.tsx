@@ -1,19 +1,5 @@
 import type { Metadata } from "next";
-import { DM_Sans, Manrope } from "next/font/google";
-
-const dmSans = DM_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--bk-font-body",
-  display: "swap"
-});
-
-const manrope = Manrope({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
-  variable: "--bk-font-display",
-  display: "swap"
-});
+import { bangkitBody as dmSans, bangkitDisplay as manrope } from "@/lib/fonts-bangkit";
 
 export const metadata: Metadata = {
   title: "Bangkit Series: 2026 Recap, 2027 Reset",

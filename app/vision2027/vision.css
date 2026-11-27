@@ -9,6 +9,8 @@
   --orange: #e08a3c;
   --paper: #f6f7f2;
   --line: #dce2d9;
+  --vb-font-body: var(--bk-font-body);
+  --vb-font-display: var(--bk-font-display);
   font-family: var(--vb-font-body), "DM Sans", sans-serif;
   color: var(--ink);
 }
