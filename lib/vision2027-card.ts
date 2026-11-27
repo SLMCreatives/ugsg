@@ -7,14 +7,14 @@ export const CARD_SIZES: Record<CardFormat, { w: number; h: number; label: strin
 };
 
 const C = {
-  paper: "#f6f7f2",
-  ink: "#182e35",
-  muted: "#607375",
-  teal: "#164e48",
-  green: "#c8edb5",
+  paper: "#f6f8fb",
+  ink: "#13293d",
+  muted: "#5d6b7a",
+  blue: "#034b76",
+  bluePale: "#d7e7f4",
   sun: "#f5c77e",
-  orange: "#e08a3c",
-  orbit: "#b4c5af"
+  orange: "#e8862a",
+  orbit: "#c0cedc"
 };
 
 export type CardData = {
@@ -145,7 +145,7 @@ function polaroid(
   ctx.save();
   ctx.translate(cx, top + fh / 2);
   ctx.rotate((angle * Math.PI) / 180);
-  ctx.shadowColor = "rgba(24, 46, 53, 0.22)";
+  ctx.shadowColor = "rgba(19, 41, 61, 0.22)";
   ctx.shadowBlur = 40;
   ctx.shadowOffsetY = 18;
   ctx.fillStyle = "#ffffff";
@@ -154,7 +154,7 @@ function polaroid(
   ctx.shadowColor = "transparent";
   ctx.drawImage(photo, -fw / 2 + pad, -fh / 2 + pad, photoW, photoH);
   // a strip of "tape"
-  ctx.fillStyle = "rgba(200, 237, 181, 0.85)";
+  ctx.fillStyle = "rgba(215, 231, 244, 0.92)";
   ctx.rotate((4 * Math.PI) / 180);
   ctx.fillRect(-photoW * 0.17, -fh / 2 - photoW * 0.035, photoW * 0.34, photoW * 0.08);
   ctx.restore();
@@ -181,7 +181,7 @@ function header(ctx: CanvasRenderingContext2D, logo: HTMLImageElement, f: CardFo
   const lw = 300;
   const lh = (logo.naturalHeight / logo.naturalWidth) * lw;
   ctx.drawImage(logo, x, y, lw, lh);
-  ctx.fillStyle = C.teal;
+  ctx.fillStyle = C.blue;
   ctx.font = `700 24px ${f.body}`;
   ctx.letterSpacing = "5px";
   ctx.fillText("VISION BOARD 2027", x + 4, y + lh + 46);
@@ -215,7 +215,7 @@ function goalBlock(
 
 function byline(ctx: CanvasRenderingContext2D, d: CardData, f: CardFonts, x: number, y: number, maxW: number, size: number) {
   ctx.textBaseline = "top";
-  ctx.fillStyle = C.teal;
+  ctx.fillStyle = C.blue;
   ctx.fillRect(x, y + size * 0.55, 46, 4);
   ctx.font = `700 ${size}px ${f.body}`;
   ctx.fillStyle = C.ink;
@@ -230,14 +230,14 @@ function byline(ctx: CanvasRenderingContext2D, d: CardData, f: CardFonts, x: num
 }
 
 function footer(ctx: CanvasRenderingContext2D, f: CardFonts, w: number, h: number, pad: number) {
-  ctx.fillStyle = C.teal;
+  ctx.fillStyle = C.blue;
   ctx.fillRect(0, h - 110, w, 110);
   ctx.textBaseline = "middle";
   ctx.font = `800 34px ${f.display}`;
   ctx.fillStyle = "#ffffff";
   ctx.fillText("#UNITARVision2027", pad, h - 55);
   ctx.font = `500 24px ${f.body}`;
-  ctx.fillStyle = C.green;
+  ctx.fillStyle = C.bluePale;
   ctx.textAlign = "right";
   ctx.fillText("Bangkit Series · 2026 Recap, 2027 Reset", w - pad, h - 55);
   ctx.textAlign = "left";

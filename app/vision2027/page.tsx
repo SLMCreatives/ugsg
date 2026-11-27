@@ -41,11 +41,11 @@ function placeholderPhoto() {
   c.height = 1080;
   const ctx = c.getContext("2d")!;
   const g = ctx.createLinearGradient(0, 0, 0, 1080);
-  g.addColorStop(0, "#e6eddf");
-  g.addColorStop(1, "#d3dfcc");
+  g.addColorStop(0, "#eaf1f8");
+  g.addColorStop(1, "#d6e2ee");
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 864, 1080);
-  ctx.fillStyle = "#9fb39a";
+  ctx.fillStyle = "#a3b5c8";
   ctx.beginPath();
   ctx.arc(432, 430, 150, 0, Math.PI * 2);
   ctx.fill();

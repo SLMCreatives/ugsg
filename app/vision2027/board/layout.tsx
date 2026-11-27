@@ -9,7 +9,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#0f2f2b"
+  themeColor: "#0a2a45"
 };
 
 export default function BoardLayout({ children }: { children: React.ReactNode }) {

@@ -100,7 +100,7 @@ export default function VisionBoardPage() {
     const url = `${window.location.origin}/vision2027`;
     setJoinUrl(url.replace(/^https?:\/\//, ""));
     if (qrRef.current) {
-      QRCode.toCanvas(qrRef.current, url, { margin: 0, width: 240, color: { dark: "#164e48", light: "#ffffff" } });
+      QRCode.toCanvas(qrRef.current, url, { margin: 0, width: 240, color: { dark: "#034b76", light: "#ffffff" } });
     }
   }, []);
 
