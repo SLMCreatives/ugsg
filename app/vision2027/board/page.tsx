@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import QRCode from "qrcode";
 import type { VisionEntry } from "@/lib/vision2027";
 
@@ -8,29 +8,48 @@ const POLL_MS = 15000;
 const SPOT_EVERY_MS = 14000;
 const SPOT_SHOW_MS = 8000;
 
+type View = "wall" | "all";
+/** manual = opened by the operator: stays until closed and pauses the auto rotation. */
+type Spot = { id: string; manual: boolean };
+
 function subline(e: VisionEntry) {
   return [e.role, e.programme].filter(Boolean).join(" · ");
 }
 
 /**
- * Big-screen wall for the live event. Shows approved entries only, refreshes
- * every 15 s, auto-scrolls columns, and spotlights one goal at a time
- * (new arrivals first). Keys: F = fullscreen, S = spotlight on/off.
+ * Big-screen board for the live event. Approved entries only, refreshed every 15 s.
+ *
+ * Wall view: columns auto-scroll once they overflow the screen (hover pauses them);
+ * with auto-scroll off, or too few goals to overflow, the wall scrolls by hand.
+ * All view: every goal fitted on one screen.
+ * Click any goal to spotlight it; ← / → step through goals while a spotlight is open.
+ * Keys: V = view all, A = auto-scroll, S = auto spotlight, F = fullscreen, Esc = close.
  */
 export default function VisionBoardPage() {
   const [entries, setEntries] = useState<VisionEntry[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [fresh, setFresh] = useState<Set<string>>(new Set());
   const [cols, setCols] = useState(5);
-  const [spotOn, setSpotOn] = useState(true);
-  const [spot, setSpot] = useState<VisionEntry | null>(null);
+  const [view, setView] = useState<View>("wall");
+  const [autoScroll, setAutoScroll] = useState(true);
+  const [overflowing, setOverflowing] = useState(false);
+  const [autoSpot, setAutoSpot] = useState(true);
+  const [spot, setSpot] = useState<Spot | null>(null);
   const [joinUrl, setJoinUrl] = useState("");
   const qrRef = useRef<HTMLCanvasElement>(null);
+  const wallRef = useRef<HTMLDivElement>(null);
+  const allRef = useRef<HTMLDivElement>(null);
+  const [allSize, setAllSize] = useState({ w: 0, h: 0 });
   const seen = useRef<Set<string> | null>(null);
   const queue = useRef<string[]>([]);
   const cursor = useRef(0);
-  const entriesRef = useRef<VisionEntry[]>([]);
-  entriesRef.current = entries;
+
+  // Newest first: the order for the "all" view, spotlight rotation and ← / →.
+  const ordered = useMemo(() => [...entries].reverse(), [entries]);
+  const orderedRef = useRef(ordered);
+  orderedRef.current = ordered;
+  const pausedRef = useRef(false);
+  pausedRef.current = view === "all" || !!spot?.manual;
 
   // Poll approved entries.
   useEffect(() => {
@@ -81,15 +100,75 @@ export default function VisionBoardPage() {
     }
   }, []);
 
-  // Spotlight rotation: queued new arrivals first, then cycle through everyone.
+  // Goals dealt across columns in a shuffled (but stable between polls) order.
+  const columns = useMemo(() => {
+    const out: VisionEntry[][] = Array.from({ length: cols }, () => []);
+    shuffled(entries, "wall").forEach((e, i) => out[i % cols].push(e));
+    return out;
+  }, [entries, cols]);
+
+  // Does the tallest column overflow the wall? Re-measured as photos load and on resize.
+  useLayoutEffect(() => {
+    const wall = wallRef.current;
+    if (!wall || view !== "wall") return;
+    const measure = () => {
+      const sets = wall.querySelectorAll<HTMLElement>(".vbb-set:first-child");
+      const tallest = Math.max(0, ...Array.from(sets, (s) => s.offsetHeight));
+      setOverflowing(tallest > wall.clientHeight + 4);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(wall);
+    wall.querySelectorAll(".vbb-set:first-child").forEach((s) => ro.observe(s));
+    return () => ro.disconnect();
+  }, [columns, view]);
+
+  const scrolling = view === "wall" && autoScroll && overflowing;
+
+  // Auto-scroll loops: each column plays sequence A then a different shuffle B, rendered
+  // [A, B, A, B] and moved by -50%, so the seam is seamless and no goal sits next to
+  // itself. With too few goals to give every column 3+, each column cycles through ALL
+  // goals from a different starting point instead of repeating its own 1–2 cards.
+  const loops = useMemo(() => {
+    if (!scrolling) return null;
+    const few = entries.length < cols * 3;
+    const pool = shuffled(entries, "pool");
+    return columns.map((col, ci) => {
+      const a = few ? rotate(pool, Math.round((ci * pool.length) / cols)) : col;
+      return [a, fixSeam(a, shuffled(a, `b${ci}`))];
+    });
+  }, [scrolling, entries, cols, columns]);
+
+  // Size of the "all" area, to fit every card on one screen.
+  useLayoutEffect(() => {
+    const el = allRef.current;
+    if (!el || view !== "all") return;
+    const measure = () => {
+      const cs = getComputedStyle(el);
+      const px = (v: string) => parseFloat(v) || 0;
+      setAllSize({
+        w: el.clientWidth - px(cs.paddingLeft) - px(cs.paddingRight),
+        h: el.clientHeight - px(cs.paddingTop) - px(cs.paddingBottom)
+      });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [view]);
+
+  const grid = useMemo(() => fitGrid(ordered.length, allSize.w, allSize.h), [ordered.length, allSize]);
+
+  // Automatic spotlight rotation: queued new arrivals first, then everyone, newest first.
   useEffect(() => {
-    if (!spotOn) {
-      setSpot(null);
+    if (!autoSpot) {
+      setSpot((s) => (s && !s.manual ? null : s));
       return;
     }
     let hide: ReturnType<typeof setTimeout>;
     const show = () => {
-      const list = entriesRef.current;
+      if (pausedRef.current) return;
+      const list = orderedRef.current;
       if (!list.length) return;
       let next: VisionEntry | undefined;
       while (queue.current.length && !next) {
@@ -97,13 +176,12 @@ export default function VisionBoardPage() {
         next = list.find((e) => e.id === id);
       }
       if (!next) {
-        // newest-first cycle so recent goals come round sooner
-        const byNew = [...list].reverse();
-        next = byNew[cursor.current % byNew.length];
+        next = list[cursor.current % list.length];
         cursor.current += 1;
       }
-      setSpot(next);
-      hide = setTimeout(() => setSpot(null), SPOT_SHOW_MS);
+      setSpot({ id: next.id, manual: false });
+      clearTimeout(hide);
+      hide = setTimeout(() => setSpot((s) => (s && !s.manual ? null : s)), SPOT_SHOW_MS);
     };
     const first = setTimeout(show, 4000);
     const t = setInterval(show, SPOT_EVERY_MS);
@@ -112,26 +190,62 @@ export default function VisionBoardPage() {
       clearTimeout(hide);
       clearInterval(t);
     };
-  }, [spotOn]);
+  }, [autoSpot]);
+
+  const openSpot = useCallback((id: string) => setSpot({ id, manual: true }), []);
+
+  const step = useCallback((dir: 1 | -1) => {
+    setSpot((s) => {
+      const list = orderedRef.current;
+      if (!s || !list.length) return s;
+      const i = list.findIndex((e) => e.id === s.id);
+      const next = list[(i + dir + list.length) % list.length];
+      return { id: next.id, manual: true };
+    });
+  }, []);
 
   // Keyboard shortcuts for the operator.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "f" || e.key === "F") toggleFullscreen();
-      if (e.key === "s" || e.key === "S") setSpotOn((v) => !v);
-      if (e.key === "Escape") setSpot(null);
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const k = e.key.toLowerCase();
+      if (k === "f") toggleFullscreen();
+      else if (k === "s") setAutoSpot((v) => !v);
+      else if (k === "a") setAutoScroll((v) => !v);
+      else if (k === "v") setView((v) => (v === "all" ? "wall" : "all"));
+      else if (e.key === "ArrowRight") step(1);
+      else if (e.key === "ArrowLeft") step(-1);
+      else if (e.key === "Escape") {
+        setSpot((s) => {
+          if (!s) setView("wall");
+          return null;
+        });
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [step]);
 
-  const columns = useMemo(() => {
-    const out: VisionEntry[][] = Array.from({ length: cols }, () => []);
-    entries.forEach((e, i) => out[i % cols].push(e));
-    return out;
-  }, [entries, cols]);
+  const spotEntry = spot ? entries.find((e) => e.id === spot.id) : undefined;
+  const spotIndex = spotEntry ? ordered.indexOf(spotEntry) : -1;
 
-  const scroll = entries.length >= cols * 3;
+  const card = (e: VisionEntry, key: string, hidden = false) => (
+    <button
+      key={key}
+      type="button"
+      className={`vbb-card ${fresh.has(e.id) ? "fresh" : ""}`}
+      onClick={() => openSpot(e.id)}
+      tabIndex={hidden ? -1 : 0}
+      aria-label={hidden ? undefined : `Spotlight ${e.name}: ${e.goal}`}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={e.photo_url} alt="" loading="lazy" />
+      <p>{e.goal}</p>
+      <small>
+        <b>{e.name}</b> · {subline(e)}
+      </small>
+    </button>
+  );
 
   return (
     <div className="vbb">
@@ -162,50 +276,114 @@ export default function VisionBoardPage() {
             <p>Scan the QR code to add yours. It appears here once the SST team approves it.</p>
           </div>
         </div>
-      ) : (
-        <div className="vbb-wall">
-          {columns.map((col, ci) => (
-            <div key={ci} className={`vbb-col ${scroll ? "scroll" : ""}`}>
-              <div
-                className="vbb-col-inner"
-                style={scroll ? { animationDuration: `${col.length * 9 + ci * 4}s`, animationDirection: ci % 2 ? "reverse" : "normal" } : undefined}
+      ) : view === "all" ? (
+        <div className="vbb-all" ref={allRef}>
+          <div
+            className={`vbb-all-grid ${grid.captions ? "" : "mosaic"}`}
+            style={{
+              gridTemplateColumns: `repeat(${grid.cols}, ${grid.cardW}px)`,
+              gap: `${grid.gap}px`,
+              ["--fs" as string]: `${Math.max(10, grid.cardW * 0.065)}px`
+            }}
+          >
+            {ordered.map((e) => (
+              <button
+                key={e.id}
+                type="button"
+                className="vbb-mini"
+                onClick={() => openSpot(e.id)}
+                title={grid.captions ? undefined : `${e.name}: ${e.goal}`}
+                aria-label={`Spotlight ${e.name}: ${e.goal}`}
               >
-                {(scroll ? [...col, ...col] : col).map((e, i) => (
-                  <figure key={`${e.id}-${i}`} className={`vbb-card ${fresh.has(e.id) ? "fresh" : ""}`} style={{ margin: 0 }}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={e.photo_url} alt="" loading="lazy" />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={e.photo_url} alt="" loading="lazy" />
+                {grid.captions && (
+                  <>
                     <p>{e.goal}</p>
-                    <small>
-                      <b>{e.name}</b> · {subline(e)}
-                    </small>
-                  </figure>
-                ))}
+                    <small>{e.name}</small>
+                  </>
+                )}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div className={`vbb-wall ${scrolling ? "auto" : "manual"}`} ref={wallRef}>
+          {columns.map((col, ci) => {
+            const loop = loops?.[ci];
+            return (
+              <div key={ci} className="vbb-col">
+                <div
+                  className="vbb-col-inner"
+                  style={
+                    loop
+                      ? {
+                          animationDuration: `${(loop[0].length + loop[1].length) * 9 + ci * 4}s`,
+                          animationDirection: ci % 2 ? "reverse" : "normal"
+                        }
+                      : undefined
+                  }
+                >
+                  {loop ? (
+                    [loop[0], loop[1], loop[0], loop[1]].map((seq, si) => (
+                      <div key={si} className="vbb-set" aria-hidden={si > 0 || undefined}>
+                        {seq.map((e) => card(e, `${e.id}-${si}`, si > 0))}
+                      </div>
+                    ))
+                  ) : (
+                    <div className="vbb-set">{col.map((e) => card(e, e.id))}</div>
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
-      {spot && (
+      {spotEntry && (
         <div className="vbb-spot" onClick={() => setSpot(null)}>
-          <div className="vbb-spot-card">
+          <div className="vbb-spot-card" onClick={(ev) => ev.stopPropagation()}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={spot.photo_url} alt="" />
+            <img src={spotEntry.photo_url} alt="" />
             <div>
-              <small className="k">{fresh.has(spot.id) ? "JUST PINNED" : "MY 2027 GOAL"}</small>
-              <blockquote>“{spot.goal}”</blockquote>
+              <small className="k">{fresh.has(spotEntry.id) ? "JUST PINNED" : "MY 2027 GOAL"}</small>
+              <blockquote>“{spotEntry.goal}”</blockquote>
               <div className="who">
-                {spot.name}
-                <span>{subline(spot)}</span>
+                {spotEntry.name}
+                <span>{subline(spotEntry)}</span>
               </div>
             </div>
+            <button type="button" className="vbb-spot-close" onClick={() => setSpot(null)} aria-label="Close">
+              ×
+            </button>
           </div>
+          {spot?.manual && ordered.length > 1 && (
+            <div className="vbb-spot-nav" onClick={(ev) => ev.stopPropagation()}>
+              <button type="button" onClick={() => step(-1)} aria-label="Previous goal">
+                ←
+              </button>
+              <span>
+                {spotIndex + 1} / {ordered.length}
+              </span>
+              <button type="button" onClick={() => step(1)} aria-label="Next goal">
+                →
+              </button>
+            </div>
+          )}
         </div>
       )}
 
       <div className="vbb-controls">
-        <button type="button" className={spotOn ? "on" : ""} onClick={() => setSpotOn((v) => !v)}>
-          Spotlight (S)
+        <button type="button" className={view === "all" ? "on" : ""} onClick={() => setView((v) => (v === "all" ? "wall" : "all"))}>
+          {view === "all" ? "Back to wall (V)" : "View all (V)"}
+        </button>
+        {view === "wall" && (
+          <button type="button" className={autoScroll ? "on" : ""} onClick={() => setAutoScroll((v) => !v)}>
+            Auto-scroll (A)
+          </button>
+        )}
+        <button type="button" className={autoSpot ? "on" : ""} onClick={() => setAutoSpot((v) => !v)}>
+          Auto spotlight (S)
         </button>
         <button type="button" onClick={toggleFullscreen}>
           Fullscreen (F)
@@ -213,6 +391,60 @@ export default function VisionBoardPage() {
       </div>
     </div>
   );
+}
+
+/** FNV-1a hash: a stable pseudo-random rank per goal, so the shuffle doesn't change every poll. */
+function hash(s: string) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function shuffled(list: VisionEntry[], salt: string) {
+  return [...list].sort((a, b) => hash(a.id + salt) - hash(b.id + salt));
+}
+
+function rotate<T>(list: T[], by: number) {
+  if (!list.length) return list;
+  const r = ((by % list.length) + list.length) % list.length;
+  return [...list.slice(r), ...list.slice(0, r)];
+}
+
+/** Rotate B so it doesn't start with A's last goal or end with A's first (the loop seams). */
+function fixSeam(a: VisionEntry[], b: VisionEntry[]) {
+  for (let r = 0; r < b.length; r++) {
+    const c = rotate(b, r);
+    if (c[0].id !== a[a.length - 1].id && c[c.length - 1].id !== a[0].id) return c;
+  }
+  return b;
+}
+
+/**
+ * Largest card width at which all `n` cards fit in w×h — always fits, however many.
+ * Cards show photo + goal while there's room for readable text (≥ 120px wide);
+ * below that they become a photo-only mosaic (goal on hover / click).
+ */
+function fitGrid(n: number, w: number, h: number) {
+  if (!n || !w || !h) return { cols: 1, cardW: 200, gap: 8, captions: true };
+  const best = (ratio: number, gap: number) => {
+    let out = { cols: 1, cardW: 0 };
+    for (let cols = 1; cols <= n; cols++) {
+      const rows = Math.ceil(n / cols);
+      const cardW = Math.min((w - gap * (cols - 1)) / cols, (h - gap * (rows - 1)) / rows / ratio);
+      if (cardW > out.cardW) out = { cols, cardW };
+    }
+    return out;
+  };
+  const withText = best(1.62, Math.max(8, w * 0.008));
+  if (withText.cardW >= 120) {
+    return { ...withText, cardW: Math.floor(Math.min(withText.cardW, 320)), gap: Math.max(8, w * 0.008), captions: true };
+  }
+  const gap = n > 300 ? 2 : 4;
+  const mosaic = best(1.25, gap);
+  return { ...mosaic, cardW: Math.max(1, Math.floor(mosaic.cardW)), gap, captions: false };
 }
 
 function toggleFullscreen() {
