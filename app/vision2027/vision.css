@@ -61,15 +61,13 @@
 .vb-orbit { position: absolute; width: 560px; height: 560px; border-radius: 50%; border: 1px solid #b4c5af; left: -180px; top: 120px; }
 .vb-year { position: absolute; left: 40px; top: 58px; font-family: var(--vb-font-display), sans-serif; font-weight: 800; font-size: 92px; letter-spacing: -5px; color: var(--teal); }
 .vb-mini { position: absolute; margin: 0; width: 200px; background: #fff; padding: 10px 10px 14px; border-radius: 6px; box-shadow: 0 16px 30px #354d3622; animation: vb-float 6s ease-in-out infinite; }
-.vb-mini-photo { height: 170px; border-radius: 3px; position: relative; overflow: hidden; }
-.vb-mini-photo span { position: absolute; left: 50%; bottom: -30px; width: 120px; height: 150px; margin-left: -60px; border-radius: 60px 60px 0 0; background: #ffffff66; }
-.vb-mini-photo span::before { content: ""; position: absolute; width: 64px; height: 64px; border-radius: 50%; background: #ffffff80; left: 28px; top: -70px; }
+.vb-mini-photo { display: block; width: 100%; height: 175px; object-fit: cover; border-radius: 3px; background: #e6eddf; }
 .vb-mini figcaption { padding-top: 10px; font-size: 13px; line-height: 1.35; }
 .vb-mini b { font-family: var(--vb-font-display), sans-serif; font-weight: 800; display: block; }
 .vb-mini small { color: var(--muted); font-size: 11px; display: block; margin-top: 6px; }
-.vb-mini-0 { left: 9%; top: 190px; transform: rotate(-6deg); }
-.vb-mini-1 { right: 8%; top: 230px; transform: rotate(5deg); animation-delay: -2s; }
-.vb-mini-2 { left: 34%; top: 300px; transform: rotate(-1deg); animation-delay: -4s; z-index: 2; }
+.vb-mini-0 { left: 7%; top: 175px; transform: rotate(-6deg); }
+.vb-mini-1 { right: 6%; top: 205px; transform: rotate(5deg); animation-delay: -2s; }
+.vb-mini-2 { left: 33%; top: 265px; transform: rotate(-1deg); animation-delay: -4s; z-index: 2; }
 @keyframes vb-float { 50% { translate: 0 -8px; } }
 
 .vb-steps { max-width: 1320px; margin: auto; padding: 48px 5%; border-top: 1px solid var(--line); }
@@ -164,9 +162,10 @@
   .vb-sun { width: 130px; height: 130px; top: 34px; right: 26px; }
   .vb-mini { width: 150px; }
   .vb-mini-photo { height: 120px; }
-  .vb-mini-0 { left: 5%; top: 150px; }
-  .vb-mini-1 { right: 4%; top: 175px; }
-  .vb-mini-2 { left: 28%; top: 225px; }
+  .vb-mini figcaption { font-size: 12px; }
+  .vb-mini-0 { left: 4%; top: 125px; }
+  .vb-mini-1 { right: 3%; top: 150px; }
+  .vb-mini-2 { left: 28%; top: 200px; }
   .vb-event h2 { font-size: 27px; }
   .vb-event .vb-primary { width: 100%; }
   .vb-photo-row { align-items: flex-start; }

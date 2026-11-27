@@ -24,10 +24,12 @@ const STARTERS = [
   "Speak up more in class"
 ];
 
+// Illustrative examples only. Stock photos from Pexels (free licence):
+// 11719267 Sewupari Studio · 9159272 Mikhail Nilov · 18820771 Ameer Ridz.
 const EXAMPLES = [
-  { goal: "Make the Dean’s List every semester", who: "Aina · Student", tint: "#f5c77e" },
-  { goal: "Finally launch my baking business", who: "Darren · Student", tint: "#c8edb5" },
-  { goal: "Run my first 10K", who: "Pn. Rohana · Staff", tint: "#cfe3ef" }
+  { goal: "Make the Dean’s List every semester", who: "Aisyah · Student", photo: "/vision2027/hijab-student.jpg", pos: "50% 22%" },
+  { goal: "Land my first internship in tech", who: "Priya · Student", photo: "/vision2027/indian-student.jpg", pos: "50% 18%" },
+  { goal: "Graduate and make my parents proud", who: "Hafiz · Student", photo: "/vision2027/graduation.jpg", pos: "52% 30%" }
 ];
 
 const EVENT = "Monday, 21 December 2026 · 7.30 pm (MYT) · Microsoft Teams";
@@ -250,9 +252,8 @@ export default function Vision2027Page() {
               <div className="vb-year">2027</div>
               {EXAMPLES.map((ex, i) => (
                 <figure key={ex.goal} className={`vb-mini vb-mini-${i}`}>
-                  <div className="vb-mini-photo" style={{ background: ex.tint }}>
-                    <span />
-                  </div>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img className="vb-mini-photo" src={ex.photo} alt="" style={{ objectPosition: ex.pos }} />
                   <figcaption>
                     <b>“{ex.goal}”</b>
                     <small>{ex.who}</small>
