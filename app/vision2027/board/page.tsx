@@ -97,8 +97,9 @@ export default function VisionBoardPage() {
   useEffect(() => {
     // iPhone Safari has no Fullscreen API: hide the button rather than show a dead one.
     setCanFullscreen(!!document.fullscreenEnabled);
+    // QR goes straight to the page; the text shows the short /2027 link (redirect in next.config.mjs).
     const url = `${window.location.origin}/vision2027`;
-    setJoinUrl(url.replace(/^https?:\/\//, ""));
+    setJoinUrl(`${window.location.host}/2027`);
     if (qrRef.current) {
       QRCode.toCanvas(qrRef.current, url, { margin: 0, width: 240, color: { dark: "#034b76", light: "#ffffff" } });
     }
@@ -281,7 +282,8 @@ export default function VisionBoardPage() {
           <canvas ref={qrRef} aria-label="QR code to add your goal" />
           <span>
             <b>Add your goal</b>
-            Scan or visit {joinUrl || "…"}
+            Scan or visit
+            <i>{joinUrl || "…"}</i>
           </span>
         </div>
         {/* On a phone a QR code is no use: a plain link instead (shown via CSS). */}

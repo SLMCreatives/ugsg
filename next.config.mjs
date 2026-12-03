@@ -32,6 +32,12 @@ const nextConfig = {
         source: `/:campus(${campusSlugs.join("|")})`,
         destination: "/newsletter/:campus",
         permanent: false
+      },
+      {
+        // Short link shown on the Vision Board big screen.
+        source: "/2027",
+        destination: "/vision2027",
+        permanent: false
       }
     ];
   }
