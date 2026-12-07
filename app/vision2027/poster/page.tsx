@@ -21,7 +21,7 @@ export default function PosterPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    loadPosterAssets(JOIN_URL)
+    loadPosterAssets(JOIN_URL, FONTS)
       .then(setAssets)
       .catch(() => setError("Couldn’t load the poster images."));
   }, []);
