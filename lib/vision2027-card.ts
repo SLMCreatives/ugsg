@@ -6,7 +6,7 @@ export const CARD_SIZES: Record<CardFormat, { w: number; h: number; label: strin
   post: { w: 1080, h: 1350, label: "Post · 4:5" }
 };
 
-const C = {
+export const C = {
   paper: "#f6f8fb",
   ink: "#13293d",
   muted: "#5d6b7a",
@@ -27,7 +27,7 @@ export type CardData = {
 
 export type CardFonts = { display: string; body: string };
 
-function loadImage(src: string) {
+export function loadImage(src: string) {
   return new Promise<HTMLImageElement>((resolve, reject) => {
     const img = new Image();
     img.onload = () => resolve(img);
@@ -80,7 +80,7 @@ export async function preparePhoto(file: File) {
 let logoPromise: Promise<HTMLImageElement> | null = null;
 const getLogo = () => (logoPromise ??= loadImage("/logo_unitar_wordmark.png"));
 
-function wrap(ctx: CanvasRenderingContext2D, text: string, maxW: number) {
+export function wrap(ctx: CanvasRenderingContext2D, text: string, maxW: number) {
   const words = text.split(/\s+/).filter(Boolean);
   const lines: string[] = [];
   let line = "";
@@ -98,7 +98,7 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, maxW: number) {
 }
 
 /** Largest font size (step 2px) at which `text` fits in the box. */
-function fit(
+export function fit(
   ctx: CanvasRenderingContext2D,
   text: string,
   font: (size: number) => string,
@@ -118,7 +118,7 @@ function fit(
   return { size: minSize, lines: wrap(ctx, text, maxW), lh };
 }
 
-function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+export function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
   ctx.arcTo(x + w, y, x + w, y + h, r);

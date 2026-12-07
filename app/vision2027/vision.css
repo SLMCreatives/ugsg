@@ -304,6 +304,16 @@
 .vba-error { background: #ffebe6; color: #9a321c; padding: 10px 12px; border-radius: 8px; font-size: 14px; }
 .vba-empty { color: var(--muted); padding: 40px 0; text-align: center; }
 
+/* ───────────── Promo posters (/vision2027/poster) ───────────── */
+.vbp-main { max-width: 1320px; margin: auto; padding: 32px 5% 64px; display: grid; gap: 40px; }
+.vbp-item { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
+.vbp-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 16px; }
+.vbp-head h2 { margin: 0; font-size: 20px; }
+.vbp-head span { color: var(--muted); font-size: 13px; }
+.vbp-head .vb-primary { margin-left: auto; padding: 12px 18px; gap: 14px; }
+.vbp-canvas { display: block; width: 100%; height: auto; border-radius: 6px; box-shadow: 0 10px 30px #13293d1f; }
+.vbp-item.portrait .vbp-canvas { max-width: 640px; margin: auto; }
+
 /* Board: keyboard hints + phone-only join link */
 .vbb-controls kbd { font: inherit; font-size: 10px; opacity: .7; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; margin-left: 6px; }
 .vbb-join-link { display: none; }
