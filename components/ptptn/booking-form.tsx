@@ -281,7 +281,9 @@ export function BookingForm({
 
           <fieldset className="m-0 border-0 p-0">
             <legend className="mb-2.5 text-[13px] font-bold text-sand-800">{t.dateLabel}</legend>
-            <div className="-mx-5 flex snap-x gap-2 overflow-x-auto px-5 pb-1 sm:mx-0 sm:grid sm:grid-cols-5 sm:overflow-visible sm:px-0">
+            {/* All 10 days as a 5 × 2 grid at every width: a sideways-scrolling
+                strip hid half the dates on phones. */}
+            <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
               {DAYS.map((day) => {
                 const stats = counts.dayStats(day.date);
                 const selected = day.date === date;
@@ -296,7 +298,7 @@ export function BookingForm({
                       onDateChange(day.date);
                       setError("");
                     }}
-                    className={`flex min-w-[68px] shrink-0 snap-start flex-col items-center rounded-2xl border-2 px-2 py-2.5 transition-all ${
+                    className={`flex min-w-0 flex-col items-center rounded-xl border-2 px-0.5 py-2 transition-all sm:rounded-2xl sm:px-2 sm:py-2.5 ${
                       selected
                         ? "border-unitar-blue bg-unitar-blue text-white shadow-md"
                         : stats.open
@@ -307,7 +309,7 @@ export function BookingForm({
                     <span className={`text-[11px] font-bold uppercase ${selected ? "text-white/80" : "text-sand-700"}`}>
                       {weekdayShort(day, lang)}
                     </span>
-                    <span className="font-display text-[22px] font-bold leading-tight">{day.day}</span>
+                    <span className="font-display text-[19px] font-bold leading-tight sm:text-[22px]">{day.day}</span>
                     <span className={`text-[11px] ${selected ? "text-white/80" : "text-sand-700"}`}>
                       {monthShort(day, lang)}
                     </span>
@@ -346,7 +348,7 @@ export function BookingForm({
                               setStart(slot.start);
                               setError("");
                             }}
-                            className={`flex flex-col items-start rounded-xl border-2 px-3 py-2.5 text-left transition-all ${
+                            className={`flex min-w-0 flex-col items-start rounded-xl border-2 px-2.5 py-2.5 text-left transition-all sm:px-3 ${
                               selected
                                 ? "border-unitar-orange bg-[#FFF4E6] shadow-sm"
                                 : disabled
@@ -354,7 +356,7 @@ export function BookingForm({
                                 : "border-sand-300 bg-white hover:border-unitar-orange/60"
                             }`}
                           >
-                            <span className={`text-[14.5px] font-bold ${disabled ? "line-through" : "text-sand-900"}`}>
+                            <span className={`whitespace-nowrap text-[13px] font-bold sm:text-[14.5px] ${disabled ? "line-through" : "text-sand-900"}`}>
                               {formatClockRange(slot.start)}
                             </span>
                             <span
