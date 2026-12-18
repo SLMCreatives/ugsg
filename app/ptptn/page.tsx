@@ -1,31 +1,21 @@
-import Link from "next/link";
+import type { Metadata } from "next";
 
-import { HeroSectionBM } from "@/components/hero-section-bm";
-import { SessionInfoBM } from "@/components/session-info-bm";
-import { BookingSectionBM } from "@/components/booking-section-bm";
+import { PtptnLanding } from "@/components/ptptn/landing";
+
+export const metadata: Metadata = {
+  title: "Sesi Bimbingan PTPTN 1-ke-1 Percuma · Januari 2027 | UNITAR",
+  description:
+    "Jamin pembiayaan anda untuk sepanjang perjalanan pengajian. Tempah sesi bimbingan permohonan PTPTN 1-ke-1 percuma bersama Student Success Team UNITAR, 4–15 Januari 2027.",
+  alternates: { languages: { ms: "/ptptn", en: "/ptptn/eng" } },
+  openGraph: {
+    title: "Jamin pembiayaan anda untuk sepanjang perjalanan pengajian",
+    description:
+      "Sesi bimbingan PTPTN 1-ke-1 percuma, 30 minit, dalam talian. Slot terhad: 4–15 Januari 2027.",
+    images: ["/ptptn/hero-students.jpg"],
+    locale: "ms_MY"
+  }
+};
 
 export default function PTPTNPageBM() {
-  return (
-    <>
-      <HeroSectionBM />
-      <SessionInfoBM />
-      <BookingSectionBM />
-
-      <section className="px-5 pb-9 pt-4 lg:px-10 lg:pb-14">
-        <div className="mx-auto max-w-6xl">
-          <p className="m-0 text-center text-[13px] leading-relaxed text-sand-700">
-            Satu inisiatif oleh Student Success Team @ UNITAR International
-            University. Untuk sebarang pertanyaan, sila hubungi kami di{" "}
-            <Link
-              href="mailto:sst@unitar.my"
-              className="font-semibold text-unitar-orange-ink hover:underline"
-            >
-              sst@unitar.my
-            </Link>
-            .
-          </p>
-        </div>
-      </section>
-    </>
-  );
+  return <PtptnLanding lang="ms" />;
 }

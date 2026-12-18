@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { appendToSheet, getSheetRows } from "@/lib/googlesheets";
+import { PTPTN_SHEET_NAME } from "@/lib/ptptn-sheet";
 import { SLOTS, isSlotBookable } from "@/lib/slots";
 
 function isValidMalaysianPhone(phone: string) {
-  const cleaned = phone.replace(/\s/g, "");
+  const cleaned = phone.replace(/\s|-/g, "");
   return /^(\+?6?01)[0-9]{8,9}$/.test(cleaned);
 }
 
@@ -11,47 +12,22 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
 
-    const name = String(body.name || "").trim();
+    const name = String(body.name || "").trim().slice(0, 120);
     const phone = String(body.phone || "")
-      .replace(/\s/g, "")
+      .replace(/\s|-/g, "")
       .trim();
     const date = String(body.date || "").trim();
     const timeSlot = String(body.timeSlot || "").trim();
+    const lang = body.lang === "en" ? "EN" : "BM";
 
-    // Account numbers are optional — students share them if they have them to
-    // hand. Capped so a malformed client cannot write a huge cell.
-    const bankIslamAccount = String(body.bankIslamAccount || "")
-      .trim()
-      .slice(0, 30);
-    const sspnAccount = String(body.sspnAccount || "")
-      .trim()
-      .slice(0, 30);
+    // The only check the form makes: does the student already have a Bank
+    // Islam account? Either answer can book — staff just need to know.
+    const bankIslam =
+      body.bankIslam === "yes" ? "Yes" : body.bankIslam === "no" ? "No" : "";
 
-    if (!name || !phone || !date || !timeSlot) {
+    if (!name || !phone || !date || !timeSlot || !bankIslam) {
       return NextResponse.json(
         { error: "All booking fields are required." },
-        { status: 400 }
-      );
-    }
-
-    // The four prerequisites are the point of the checklist, so enforce them
-    // here too — the UI gate alone is bypassable.
-    const prerequisites = (body.prerequisites ?? {}) as Record<string, unknown>;
-    const REQUIRED = [
-      "bankIslam",
-      "sspn",
-      "myDigitalId",
-      "offerLetter"
-    ] as const;
-    const missing = REQUIRED.filter((key) => prerequisites[key] !== true);
-
-    if (missing.length > 0) {
-      return NextResponse.json(
-        {
-          error:
-            "Please confirm all four requirements before booking a slot.",
-          missing
-        },
         { status: 400 }
       );
     }
@@ -78,33 +54,30 @@ export async function POST(request: Request) {
       );
     }
 
-    // Check current booking count for this slot
-    const rows = await getSheetRows();
-    const key = `${date}__${timeSlot}`;
+    const rows = await getSheetRows(PTPTN_SHEET_NAME);
     const currentCount = rows.filter(
       (row) => row[3] === date && row[4] === timeSlot
     ).length;
 
     if (currentCount >= slotDef.slots) {
       return NextResponse.json(
-        { error: "This slot is now fully booked. Please choose another." },
+        { error: "This slot is now fully booked. Please choose another.", code: "slot_full" },
         { status: 409 }
       );
     }
 
-    // Columns A-E are unchanged; the checklist adds F-I, so the slot-count
-    // lookup above (which reads columns D and E) keeps working.
-    await appendToSheet([
-      new Date().toLocaleString("en-MY", { timeZone: "Asia/Kuala_Lumpur" }),
-      name,
-      phone,
-      date,
-      timeSlot,
-      bankIslamAccount || "Confirmed (no number given)",
-      sspnAccount || "Confirmed (no number given)",
-      "Yes",
-      "Yes"
-    ]);
+    await appendToSheet(
+      [
+        new Date().toLocaleString("en-MY", { timeZone: "Asia/Kuala_Lumpur" }),
+        name,
+        phone,
+        date,
+        timeSlot,
+        bankIslam,
+        lang
+      ],
+      PTPTN_SHEET_NAME
+    );
 
     return NextResponse.json({ ok: true });
   } catch (error) {

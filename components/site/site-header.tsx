@@ -17,10 +17,10 @@ import { Menu, X } from "lucide-react";
 const NAV = [
   { href: "/", label: "Orientation" },
   { href: "/starter-kit", label: "Starter Kit" },
-  { href: "/newsletter", label: "Newsletter" }
-  // PTPTN is held back until booking opens. To put it back, restore:
-  //   { href: "/ptptn", label: "PTPTN" }
-  // The page itself stays live at /ptptn and keeps its BM/EN toggle either way.
+  { href: "/newsletter", label: "Newsletter" },
+  // Open for the January 2027 1-to-1 sessions. Between intakes, comment this
+  // out — the page stays live at /ptptn with its BM/EN toggle either way.
+  { href: "/ptptn", label: "PTPTN" }
 ];
 
 /**
