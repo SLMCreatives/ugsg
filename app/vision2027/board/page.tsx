@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import QRCode from "qrcode";
 import type { VisionEntry } from "@/lib/vision2027";
+import { BoardMusic } from "@/lib/vision2027-music";
 
 const POLL_MS = 15000;
 const SPOT_EVERY_MS = 14000;
@@ -39,6 +40,20 @@ export default function VisionBoardPage() {
   const qrRef = useRef<HTMLCanvasElement>(null);
   const touchX = useRef<number | null>(null);
   const [canFullscreen, setCanFullscreen] = useState(false);
+  // Background music: preloaded when the board opens, started by the operator (autoplay rules).
+  const music = useRef<BoardMusic | null>(null);
+  const [musicOn, setMusicOn] = useState(false);
+  useEffect(() => {
+    music.current = new BoardMusic();
+    return () => music.current?.stop();
+  }, []);
+  const toggleMusic = useCallback(() => {
+    music.current ??= new BoardMusic();
+    const m = music.current;
+    setMusicOn(m.toggle());
+    // If the browser refused to play (or the file failed), drop the "on" state.
+    setTimeout(() => setMusicOn(m.playing), 600);
+  }, []);
   const wallRef = useRef<HTMLDivElement>(null);
   const allRef = useRef<HTMLDivElement>(null);
   const [allSize, setAllSize] = useState({ w: 0, h: 0 });
@@ -228,6 +243,7 @@ export default function VisionBoardPage() {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const k = e.key.toLowerCase();
       if (k === "f") toggleFullscreen();
+      else if (k === "m") toggleMusic();
       else if (k === "s") setAutoSpot((v) => !v);
       else if (k === "a") setAutoScroll((v) => !v);
       else if (k === "v") setView((v) => (v === "all" ? "wall" : "all"));
@@ -242,7 +258,7 @@ export default function VisionBoardPage() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [step]);
+  }, [step, toggleMusic]);
 
   const spotEntry = spot ? entries.find((e) => e.id === spot.id) : undefined;
   const spotIndex = spotEntry ? ordered.indexOf(spotEntry) : -1;
@@ -427,6 +443,9 @@ export default function VisionBoardPage() {
         )}
         <button type="button" className={autoSpot ? "on" : ""} aria-pressed={autoSpot} onClick={() => setAutoSpot((v) => !v)}>
           Spotlight <kbd>S</kbd>
+        </button>
+        <button type="button" className={musicOn ? "on" : ""} aria-pressed={musicOn} onClick={toggleMusic}>
+          {musicOn ? "♪ Music" : "Music"} <kbd>M</kbd>
         </button>
         {canFullscreen && (
           <button type="button" className="vbb-fs" onClick={toggleFullscreen}>

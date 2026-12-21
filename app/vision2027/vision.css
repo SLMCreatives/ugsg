@@ -252,6 +252,8 @@
 .vbb-empty h2 { font-size: max(28px, 3vw); margin: 0 0 1vw; }
 .vbb-empty p { color: #cde0f0; font-size: max(14px, 1.2vw); }
 .vbb-controls { position: absolute; z-index: 6; bottom: 1vw; right: 1.2vw; display: flex; gap: 8px; opacity: .35; transition: opacity .3s; }
+/* Big screens: keep the operator's controls usable while a goal is spotlighted. */
+@media (min-width: 641px) { .vbb-controls { z-index: 8; } }
 .vbb-controls:hover, .vbb-controls:focus-within { opacity: 1; }
 .vbb-controls button { font: inherit; font-size: 12px; background: #0a2a45cc; color: #fff; border: 1px solid #ffffff40; border-radius: 8px; padding: 8px 12px; cursor: pointer; backdrop-filter: blur(4px); }
 .vbb-controls button.on { background: var(--sun); color: var(--ink); border-color: var(--sun); }
