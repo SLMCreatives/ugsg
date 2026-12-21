@@ -42,24 +42,36 @@ export class BoardMusic {
     }, 30);
   }
 
-  async start() {
-    if (this.playing) return;
+  private gen = 0;
+
+  /** Resolves true if playback really started; false if the browser blocked it (no click yet). */
+  async start(): Promise<boolean> {
+    if (this.playing) return true;
     this.playing = true;
+    const gen = ++this.gen;
     if (this.fade) clearInterval(this.fade);
     this.audio.currentTime = 0;
     this.audio.volume = 0;
     try {
       await this.audio.play();
+      // Stopped (or restarted) while play() was pending: don't come back to life.
+      if (gen !== this.gen || !this.playing) {
+        this.audio.pause();
+        return false;
+      }
       this.ramp(VOLUME, FADE_IN_MS);
+      return true;
     } catch {
-      // Blocked (no user gesture yet) or failed to load: reflect that it isn't playing.
-      this.playing = false;
+      // Blocked (no user gesture yet) or failed to load.
+      if (gen === this.gen) this.playing = false;
+      return false;
     }
   }
 
   stop() {
     if (!this.playing) return;
     this.playing = false;
+    this.gen++;
     this.ramp(0, FADE_OUT_MS, () => {
       if (!this.playing) {
         this.audio.pause();
@@ -68,7 +80,4 @@ export class BoardMusic {
     });
   }
 
-  toggle() {
-    return this.playing ? (this.stop(), false) : (this.start(), true);
-  }
 }

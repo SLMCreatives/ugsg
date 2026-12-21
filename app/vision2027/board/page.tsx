@@ -34,25 +34,84 @@ export default function VisionBoardPage() {
   const [view, setView] = useState<View>("wall");
   const [autoScroll, setAutoScroll] = useState(true);
   const [metrics, setMetrics] = useState({ cardH: 0, wallH: 0 });
-  const [autoSpot, setAutoSpot] = useState(true);
+  // Defaults when the board opens: auto-scroll on, auto spotlight off, music on.
+  const [autoSpot, setAutoSpot] = useState(false);
   const [spot, setSpot] = useState<Spot | null>(null);
   const [joinUrl, setJoinUrl] = useState("");
   const qrRef = useRef<HTMLCanvasElement>(null);
   const touchX = useRef<number | null>(null);
   const [canFullscreen, setCanFullscreen] = useState(false);
-  // Background music: preloaded when the board opens, started by the operator (autoplay rules).
+  // Background music is ON by default. Browsers block sound until the first click or
+  // keypress, so we try straight away; if blocked, a hint shows and the first
+  // interaction anywhere on the page starts it.
   const music = useRef<BoardMusic | null>(null);
+  const musicWanted = useRef(true);
   const [musicOn, setMusicOn] = useState(false);
+  const [musicBlocked, setMusicBlocked] = useState(false);
+  const playMusic = useCallback(async () => {
+    const m = (music.current ??= new BoardMusic());
+    const ok = await m.start();
+    setMusicOn(m.playing);
+    setMusicBlocked(!ok && musicWanted.current);
+  }, []);
   useEffect(() => {
     music.current = new BoardMusic();
-    return () => music.current?.stop();
-  }, []);
+    playMusic();
+    const unlock = (e: Event) => {
+      if (!musicWanted.current || music.current?.playing) return;
+      // Let the Music button / M key handle their own toggle.
+      if (e instanceof KeyboardEvent && e.key.toLowerCase() === "m") return;
+      if ((e.target as Element | null)?.closest?.(".vbb-music")) return;
+      playMusic();
+    };
+    window.addEventListener("pointerdown", unlock, true);
+    window.addEventListener("keydown", unlock, true);
+    return () => {
+      window.removeEventListener("pointerdown", unlock, true);
+      window.removeEventListener("keydown", unlock, true);
+      music.current?.stop();
+    };
+  }, [playMusic]);
   const toggleMusic = useCallback(() => {
-    music.current ??= new BoardMusic();
-    const m = music.current;
-    setMusicOn(m.toggle());
-    // If the browser refused to play (or the file failed), drop the "on" state.
-    setTimeout(() => setMusicOn(m.playing), 600);
+    if (music.current?.playing) {
+      musicWanted.current = false;
+      music.current.stop();
+      setMusicOn(false);
+      setMusicBlocked(false);
+    } else {
+      musicWanted.current = true;
+      playMusic();
+    }
+  }, [playMusic]);
+
+  // Hover-pause for auto-scroll only while the mouse is actually moving over the wall:
+  // a resting cursor (e.g. after going fullscreen) no longer freezes the scroll.
+  // The cursor also hides itself when idle.
+  const [pointerActive, setPointerActive] = useState(false);
+  const [cursorIdle, setCursorIdle] = useState(false);
+  const pointerTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onWallMove = useCallback(() => {
+    setPointerActive(true);
+    if (pointerTimer.current) clearTimeout(pointerTimer.current);
+    pointerTimer.current = setTimeout(() => setPointerActive(false), 2500);
+  }, []);
+  const onWallLeave = useCallback(() => {
+    if (pointerTimer.current) clearTimeout(pointerTimer.current);
+    setPointerActive(false);
+  }, []);
+  useEffect(() => {
+    const onMove = () => {
+      setCursorIdle(false);
+      if (idleTimer.current) clearTimeout(idleTimer.current);
+      idleTimer.current = setTimeout(() => setCursorIdle(true), 3000);
+    };
+    window.addEventListener("mousemove", onMove);
+    return () => {
+      window.removeEventListener("mousemove", onMove);
+      if (idleTimer.current) clearTimeout(idleTimer.current);
+      if (pointerTimer.current) clearTimeout(pointerTimer.current);
+    };
   }, []);
   const wallRef = useRef<HTMLDivElement>(null);
   const allRef = useRef<HTMLDivElement>(null);
@@ -282,7 +341,7 @@ export default function VisionBoardPage() {
   );
 
   return (
-    <div className="vbb">
+    <div className={`vbb ${cursorIdle ? "idle" : ""}`}>
       <header className="vbb-top">
         <div className="vbb-title">
           <small>UNITAR · BANGKIT SERIES · 2026 RECAP, 2027 RESET</small>
@@ -347,7 +406,12 @@ export default function VisionBoardPage() {
           </div>
         </div>
       ) : (
-        <div className={`vbb-wall ${scrolling ? "auto" : "manual"}`} ref={wallRef}>
+        <div
+          className={`vbb-wall ${scrolling ? "auto" : "manual"} ${scrolling && pointerActive ? "paused" : ""}`}
+          ref={wallRef}
+          onMouseMove={onWallMove}
+          onMouseLeave={onWallLeave}
+        >
           {columns.map((col, ci) => {
             const loop = loops?.[ci];
             return (
@@ -356,10 +420,13 @@ export default function VisionBoardPage() {
                   className="vbb-col-inner"
                   style={
                     loop
-                      ? {
+                      ? ({
                           animationDuration: `${(loop[0].length + loop[1].length) * 9 + ci * 4}s`,
-                          animationDirection: ci % 2 ? "reverse" : "normal"
-                        }
+                          animationDirection: ci % 2 ? "reverse" : "normal",
+                          // Also as variables, for the reduced-motion override in vision.css.
+                          "--vbb-dur": `${(loop[0].length + loop[1].length) * 9 + ci * 4}s`,
+                          "--vbb-dir": ci % 2 ? "reverse" : "normal"
+                        } as React.CSSProperties)
                       : undefined
                   }
                 >
@@ -427,6 +494,12 @@ export default function VisionBoardPage() {
         </div>
       )}
 
+      {musicBlocked && (
+        <div className="vbb-music-hint" role="status">
+          ♪ Click anywhere to start the music
+        </div>
+      )}
+
       <div className="vbb-controls" role="toolbar" aria-label="Board controls">
         <button
           type="button"
@@ -444,7 +517,7 @@ export default function VisionBoardPage() {
         <button type="button" className={autoSpot ? "on" : ""} aria-pressed={autoSpot} onClick={() => setAutoSpot((v) => !v)}>
           Spotlight <kbd>S</kbd>
         </button>
-        <button type="button" className={musicOn ? "on" : ""} aria-pressed={musicOn} onClick={toggleMusic}>
+        <button type="button" className={`vbb-music ${musicOn ? "on" : ""}`} aria-pressed={musicOn} onClick={toggleMusic}>
           {musicOn ? "♪ Music" : "Music"} <kbd>M</kbd>
         </button>
         {canFullscreen && (
