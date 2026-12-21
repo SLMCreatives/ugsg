@@ -44,6 +44,24 @@ export class BoardMusic {
 
   private gen = 0;
 
+  /**
+   * Call inside a click handler when the music should start a little later (e.g. after
+   * a countdown): a silent play/pause "unlocks" audio so the later start() isn't blocked.
+   */
+  async prime() {
+    if (this.playing) return;
+    try {
+      this.audio.volume = 0;
+      await this.audio.play();
+      if (!this.playing) {
+        this.audio.pause();
+        this.audio.currentTime = 0;
+      }
+    } catch {
+      /* start() will report if it's still blocked */
+    }
+  }
+
   /** Resolves true if playback really started; false if the browser blocked it (no click yet). */
   async start(): Promise<boolean> {
     if (this.playing) return true;
